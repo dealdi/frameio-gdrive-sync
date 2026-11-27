@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Frame.io → Google Drive</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-icon">F→G</div>
+        <div>
+          <h1>Frame.io → Google Drive</h1>
+          <p class="subtitle">Zero-disk chunked video transfer bridge</p>
+        </div>
+      </div>
+
+      <div class="auth-bar">
+        <div class="conn-pill" id="pill-frameio">
+          <span class="dot" id="dot-frameio"></span>
+          <div class="conn-meta">
+            <span class="conn-name">Frame.io</span>
+            <span class="conn-label" id="label-frameio">Checking…</span>
+          </div>
+          <a class="btn btn-sm" id="btn-connect-frameio" href="/auth/frameio/start">Connect</a>
+          <button class="btn btn-sm btn-ghost hidden" id="btn-disconnect-frameio" title="Disconnect Frame.io">×</button>
+        </div>
+
+        <div class="conn-pill" id="pill-google">
+          <span class="dot" id="dot-google"></span>
+          <div class="conn-meta">
+            <span class="conn-name">Google Drive</span>
+            <span class="conn-label" id="label-google">Checking…</span>
+          </div>
+          <a class="btn btn-sm" id="btn-connect-google" href="/auth/google/start">Connect</a>
+          <button class="btn btn-sm btn-ghost hidden" id="btn-disconnect-google" title="Disconnect Google Drive">×</button>
+        </div>
+
+        <button class="btn btn-sm btn-ghost" id="btn-toggle-setup" title="Show OAuth Callback URLs">OAuth URLs</button>
+        <span class="user-chip" id="user-chip" title="Tailscale identity"></span>
+      </div>
+    </header>
+
+    <div id="toast-area" class="toast-area"></div>
+
+    <section id="setup-drawer" class="setup-drawer hidden">
+      <div class="setup-header">
+        <strong>OAuth Redirect URIs</strong>
+        <span class="muted">Paste these into Adobe Developer Console (Frame.io) and Google Cloud Console (Drive API).</span>
+      </div>
+      <div class="setup-rows">
+        <div class="copy-row">
+          <span class="copy-label">Frame.io Callback</span>
+          <code id="cb-frameio">—</code>
+          <button class="btn btn-sm btn-ghost" data-copy="cb-frameio">Copy</button>
+        </div>
+        <div class="copy-row">
+          <span class="copy-label">Google Drive Callback</span>
+          <code id="cb-google">—</code>
+          <button class="btn btn-sm btn-ghost" data-copy="cb-google">Copy</button>
+        </div>
+      </div>
+    </section>
+
+    <main class="workspace">
+      <!-- Left: Frame.io Source -->
+      <section class="panel" id="panel-frameio">
+        <div class="panel-header">
+          <div>
+            <h2>1. Source — Frame.io</h2>
+            <p class="muted">Browse videos or paste a Frame.io link</p>
+          </div>
+          <button class="btn btn-sm btn-ghost" id="btn-fio-refresh" title="Refresh Frame.io">↻ Refresh</button>
+        </div>
+
+        <form class="paste-bar" id="form-fio-paste">
+          <input
+            type="text"
+            id="input-fio-url"
+            placeholder="Paste Frame.io video URL (next.frame.io/project/.../view/...) or File ID"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-secondary">Add</button>
+        </form>
+
+        <div class="selectors">
+          <select id="select-account" aria-label="Frame.io Account">
+            <option value="">Account…</option>
+          </select>
+          <select id="select-workspace" aria-label="Workspace">
+            <option value="">Workspace…</option>
+          </select>
+          <select id="select-project" aria-label="Project">
+            <option value="">Project…</option>
+          </select>
+        </div>
+
+        <div class="breadcrumbs" id="fio-breadcrumbs"></div>
+
+        <div class="list-box" id="fio-list">
+          <div class="empty-state">Connect Frame.io to browse your videos.</div>
+        </div>
+        <div class="list-footer hidden" id="fio-more-wrap">
+          <button class="btn btn-sm btn-ghost" id="btn-fio-more">Load more</button>
+        </div>
+      </section>
+
+      <!-- Right: Google Drive Destination -->
+      <section class="panel" id="panel-gdrive">
+        <div class="panel-header">
+          <div>
+            <h2>2. Destination — Google Drive</h2>
+            <p class="muted">Pick a target folder or paste a Drive folder link</p>
+          </div>
+          <div class="header-actions">
+            <button class="btn btn-sm btn-ghost" id="btn-gdrive-new-folder">+ New Folder</button>
+            <button class="btn btn-sm btn-ghost" id="btn-gdrive-refresh" title="Refresh Drive">↻</button>
+          </div>
+        </div>
+
+        <form class="paste-bar" id="form-gdrive-paste">
+          <input
+            type="text"
+            id="input-gdrive-url"
+            placeholder="Paste Google Drive folder URL or ID, or leave blank to browse"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-secondary">Go</button>
+        </form>
+
+        <div class="search-bar">
+          <input
+            type="search"
+            id="input-gdrive-search"
+            placeholder="Search folders in Google Drive…"
+            autocomplete="off"
+          />
+        </div>
+
+        <div class="breadcrumbs" id="gdrive-breadcrumbs"></div>
+
+        <div class="dest-banner">
+          <span class="dest-tag">Selected Target</span>
+          <strong id="dest-folder-label">My Drive</strong>
+        </div>
+
+        <div class="list-box" id="gdrive-list">
+          <div class="empty-state">Connect Google Drive to browse folders.</div>
+        </div>
+        <div class="list-footer hidden" id="gdrive-more-wrap">
+          <button class="btn btn-sm btn-ghost" id="btn-gdrive-more">Load more</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Transfer Action Bar -->
+    <section class="action-bar" id="action-bar">
+      <div class="selection-summary">
+        <div class="selection-title">
+          <strong id="selected-count">0 videos selected</strong>
+          <span class="muted" id="selected-size"></span>
+        </div>
+        <div class="selected-chips" id="selected-chips"></div>
+      </div>
+
+      <div class="action-controls">
+        <span class="arrow-dest">→ <strong id="action-dest-name">My Drive</strong></span>
+        <button class="btn btn-ghost" id="btn-clear-selection" disabled>Clear</button>
+        <button class="btn btn-primary" id="btn-start-transfer" disabled>Start Transfer</button>
+      </div>
+    </section>
+
+    <!-- Transfer Queue -->
+    <section class="panel queue-panel">
+      <div class="panel-header">
+        <div>
+          <h2>Transfer Queue &amp; History</h2>
+          <p class="muted">Live progress · duplicates are automatically renamed</p>
+        </div>
+        <span class="sse-badge" id="sse-badge">● Live</span>
+      </div>
+
+      <div class="queue-list" id="queue-list">
+        <div class="empty-state">No transfers yet. Select a video above and click Start Transfer.</div>
+      </div>
+    </section>
+  </div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
